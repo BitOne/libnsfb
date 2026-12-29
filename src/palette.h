@@ -96,7 +96,7 @@ static inline uint8_t nsfb_palette_best_match(struct nsfb_palette_s *palette,
 		*b_error = db;
 
 		/* Index into grayscale part */
-		col = (r + g + b + (45 / 2)) / (15 * 3) - 1 + 240;
+		col = (r + g + b) / (16 * 3) + 240;
 		palent = palette->data[col];
 
 		dr = r - (palent & 0xFF);

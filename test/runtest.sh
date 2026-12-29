@@ -14,4 +14,4 @@ ${TEST_PATH}/test_path ${TEST_FRONTEND}
 ${TEST_PATH}/test_polygon ${TEST_FRONTEND}
 ${TEST_PATH}/test_polystar ${TEST_FRONTEND}
 ${TEST_PATH}/test_polystar2 ${TEST_FRONTEND}
-
+${TEST_PATH}/test_16bpp-wrap ram
