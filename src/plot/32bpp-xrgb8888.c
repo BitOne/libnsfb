@@ -87,6 +87,20 @@ static inline uint32_t colour_to_pixel(UNUSED nsfb_t *nsfb, nsfb_colour_t c)
 #define PLOT_TYPE uint32_t
 #define PLOT_LINELEN(ll) ((ll) >> 2)
 
+#ifdef NSFB_FASM
+#define PLOT_ROWS
+
+/** Copy opaque pixels to the screen, see rows.asm. */
+void nsfb_row_copy(uint32_t *screen, const nsfb_colour_t *image, int count);
+
+/** Put pixels with alpha on the screen, see rows.asm. */
+void nsfb_row_blend(uint32_t *screen, const nsfb_colour_t *image, int count);
+
+/** Put one row of a letter on the screen, see rows.asm. */
+void nsfb_row_text(uint32_t *screen, const uint8_t *cover, int count,
+                uint32_t pixel);
+#endif
+
 #include "32bpp-common.c"
 
 const nsfb_plotter_fns_t _nsfb_32bpp_xrgb8888_plotters = {

@@ -211,6 +211,15 @@ glyph8(nsfb_t *nsfb,
 
         fgcol = c & 0xFFFFFF;
 
+#ifdef PLOT_ROWS
+        (void)xloop;
+        (void)abpixel;
+        for (yloop = 0; yloop < height; yloop++) {
+                nsfb_row_text(pvideo, pixel + (yoff + yloop) * pitch + xoff,
+                              width, colour_to_pixel(nsfb, fgcol));
+                pvideo += PLOT_LINELEN(nsfb->linelen);
+        }
+#else
         for (yloop = 0; yloop < height; yloop++) {
                 for (xloop = 0; xloop < width; xloop++) {
                         abpixel = ((unsigned)pixel[((yoff + yloop) * pitch) + xloop + xoff] << 24) | fgcol;
@@ -226,6 +235,7 @@ glyph8(nsfb_t *nsfb,
                 }
                 pvideo += PLOT_LINELEN(nsfb->linelen);
         }
+#endif
 
         return true;
 }
@@ -447,6 +457,17 @@ bitmap(nsfb_t *nsfb,
         /* plot the image */
         pvideo = get_xy_loc(nsfb, clipped.x0, clipped.y0);
 
+#ifdef PLOT_ROWS
+        (void)xloop;
+        (void)abpixel;
+        for (yloop = yoff; yloop < height; yloop += bmp_stride) {
+                if (alpha)
+                        nsfb_row_blend(pvideo, pixel + yloop + xoff, width);
+                else
+                        nsfb_row_copy(pvideo, pixel + yloop + xoff, width);
+                pvideo += PLOT_LINELEN(nsfb->linelen);
+        }
+#else
         if (alpha) {
                 for (yloop = yoff; yloop < height; yloop += bmp_stride) {
                         for (xloop = 0; xloop < width; xloop++) {
@@ -482,6 +503,7 @@ bitmap(nsfb_t *nsfb,
                         pvideo += PLOT_LINELEN(nsfb->linelen);
                 }
         }
+#endif
 
         if (set_dither) {
                 nsfb_palette_dither_fini(nsfb->palette);
