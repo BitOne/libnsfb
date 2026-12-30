@@ -396,19 +396,43 @@ static void show(nsfb_t *nsfb, int x0, int y0, int x1, int y1)
         show_by_kernel(nsfb, x0, y0, x1, y1);
 }
 
+/** Read the part of the screen that maximized windows use. */
+static void read_work_area(uint32_t *columns, uint32_t *rows)
+{
+    __asm__ volatile("int $0x40" : "=a"(*columns), "=b"(*rows)
+                     : "a"(48), "b"(5) : "memory", "cc");
+}
+
+/** Make the picture small enough for its window to fit on the screen. */
+static void fit_screen(nsfb_t *nsfb)
+{
+    uint32_t columns, rows;
+    int w, h;
+
+    read_work_area(&columns, &rows);
+    w = (int)(columns & 0xffff) - (int)(columns >> 16) - 9;
+    h = (int)(rows & 0xffff) - (int)(rows >> 16) - (int)kos(48, 4, 0, 0, 0, 0) - 4;
+    if (w > 0 && nsfb->width > w) nsfb->width = w;
+    if (h > 0 && nsfb->height > h) nsfb->height = h;
+}
+
 static void draw_window(nsfb_t *nsfb)
 {
     struct kolibri *k = nsfb->surface_priv;
     uint32_t screen = kos(14, 0, 0, 0, 0, 0);
     uint32_t skin = kos(48, 4, 0, 0, 0, 0);
+    uint32_t columns, rows;
     int w = nsfb->width + 9, h = nsfb->height + skin + 4;
     int x = 0, y = 0;
 
     if (w > (int)(screen >> 16)) w = screen >> 16;
     if (h > (int)(screen & 0xffff)) h = screen & 0xffff;
     if (!k->placed) {
-        x = ((screen >> 16) - w) / 2;
-        y = ((screen & 0xffff) - h) / 2;
+        read_work_area(&columns, &rows);
+        x = ((int)(columns >> 16) + (int)(columns & 0xffff) - w) / 2;
+        y = ((int)(rows >> 16) + (int)(rows & 0xffff) - h) / 2;
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
     }
     kos(12, 1, 0, 0, 0, 0);
     kos(0, x << 16 | w, y << 16 | h, k->full ? BARE_WINDOW_STYLE : ANY_WINDOW_STYLE,
@@ -442,13 +466,6 @@ static bool check_size(nsfb_t *nsfb)
         return true;
     }
     return false;
-}
-
-/** Read the part of the screen that maximized windows use. */
-static void read_work_area(uint32_t *columns, uint32_t *rows)
-{
-    __asm__ volatile("int $0x40" : "=a"(*columns), "=b"(*rows)
-                     : "a"(48), "b"(5) : "memory", "cc");
 }
 
 /**
@@ -534,7 +551,9 @@ static int kolibri_initialise(nsfb_t *nsfb)
     pthread_t thread;
 
     nsfb->surface_priv = calloc(1, sizeof(struct kolibri));
-    if (nsfb->surface_priv == NULL || kolibri_allocate(nsfb) != 0) return -1;
+    if (nsfb->surface_priv == NULL) return -1;
+    fit_screen(nsfb);
+    if (kolibri_allocate(nsfb) != 0) return -1;
     memset(nsfb->ptr, 0xf0, nsfb->linelen * nsfb->height);
     kos(40, 0xc0000027, 0, 0, 0, 0);
     kos(66, 1, 1, 0, 0, 0);
