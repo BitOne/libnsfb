@@ -18,6 +18,7 @@
 #include "nsfb.h"
 #include "surface.h"
 #include "plot.h"
+#include "kolibri_keys.h"
 
 #define QUEUE 64
 #define CHANGES 64
@@ -31,12 +32,21 @@
 #define BARE_WINDOW_STYLE 0x71f0f0f0
 #define UNMOVABLE 0x01000000
 #define MAXIMIZED 1
+#define HELD_LSHIFT 0x01
+#define HELD_RSHIFT 0x02
+#define HELD_LCTRL 0x04
+#define HELD_RCTRL 0x08
+#define HELD_RALT 0x20
+#define HELD_ALL 0x2f
+#define CAPS_LOCK 0x40
 
 struct kolibri {
     nsfb_event_t queue[QUEUE];
     int head, count;
     int x, y, buttons;
     int extended;
+    int held;
+    struct kolibri_keys keys;
     int placed;
     uint32_t slot;
     struct {
@@ -89,11 +99,9 @@ static void push_key(struct kolibri *k, int code, bool down)
     push(k, down ? NSFB_EVENT_KEY_DOWN : NSFB_EVENT_KEY_UP)->value.keycode = code;
 }
 
-/** Convert a scan code to a libnsfb key code. */
+/** Convert a scan code to a libnsfb key code, 0 for a key that writes. */
 static int key_code(int scan, int extended)
 {
-    static const char plain[] =
-        "\0\0331234567890-=\010\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
     static const short keypad[] = {
         NSFB_KEY_HOME, NSFB_KEY_UP, NSFB_KEY_PAGEUP, NSFB_KEY_KP_MINUS,
         NSFB_KEY_LEFT, NSFB_KEY_KP5, NSFB_KEY_RIGHT, NSFB_KEY_KP_PLUS,
@@ -103,10 +111,13 @@ static int key_code(int scan, int extended)
 
     if (scan >= 0x47 && scan <= 0x53) return keypad[scan - 0x47];
     switch (scan) {
+    case 0x01: return NSFB_KEY_ESCAPE;
+    case 0x0e: return NSFB_KEY_BACKSPACE;
+    case 0x0f: return NSFB_KEY_TAB;
     case 0x1c: return extended ? NSFB_KEY_KP_ENTER : NSFB_KEY_RETURN;
     case 0x1d: return extended ? NSFB_KEY_RCTRL : NSFB_KEY_LCTRL;
     case 0x2a: return extended ? 0 : NSFB_KEY_LSHIFT;
-    case 0x35: return NSFB_KEY_SLASH;
+    case 0x35: return extended ? NSFB_KEY_SLASH : 0;
     case 0x36: return NSFB_KEY_RSHIFT;
     case 0x38: return extended ? NSFB_KEY_RALT : NSFB_KEY_LALT;
     case 0x3a: return NSFB_KEY_CAPSLOCK;
@@ -114,14 +125,56 @@ static int key_code(int scan, int extended)
     case 0x58: return NSFB_KEY_F12;
     }
     if (scan >= 0x3b && scan <= 0x44) return NSFB_KEY_F1 + scan - 0x3b;
-    if (!extended && scan < (int)sizeof plain) return plain[scan];
     return 0;
+}
+
+/** Ask the system for the present keyboard layout. */
+static void read_layout(struct kolibri_keys *keys)
+{
+    int i;
+
+    for (i = 0; i < 3; i++) kos(26, 2, i + 1, (uint32_t)keys->layout[i], 0, 0);
+    keys->language = kos(26, 2, 9, 0, 0, 0);
+}
+
+/** Note which of the shift, control and right alt keys are down. */
+static void note_held(struct kolibri *k, int scan, bool down)
+{
+    int bit;
+
+    switch (scan) {
+    case 0x2a: bit = k->extended ? 0 : HELD_LSHIFT; break;
+    case 0x36: bit = k->extended ? 0 : HELD_RSHIFT; break;
+    case 0x1d: bit = k->extended ? HELD_RCTRL : HELD_LCTRL; break;
+    case 0x38: bit = k->extended ? HELD_RALT : 0; break;
+    default: bit = 0;
+    }
+    if (down) k->held |= bit;
+    else k->held &= ~bit;
+}
+
+/** Add the events of a key that writes. */
+static void push_text(struct kolibri *k, int scan)
+{
+    uint32_t text[2];
+    int i, count;
+    bool shift = (k->held & (HELD_LSHIFT | HELD_RSHIFT)) != 0;
+    bool alt = (k->held & HELD_RALT) != 0;
+
+    if (!alt && (k->held & (HELD_LCTRL | HELD_RCTRL))) {
+        push_key(k, kolibri_key_shortcut(&k->keys, scan), true);
+        return;
+    }
+    if (kos(66, 3, 0, 0, 0, 0) & CAPS_LOCK) shift = !shift;
+    count = kolibri_key_text(&k->keys, scan, shift, alt, text);
+    for (i = 0; i < count; i++) push_key(k, NSFB_KEY_CHARACTER | text[i], true);
 }
 
 static void read_keys(struct kolibri *k)
 {
     uint32_t value;
 
+    read_layout(&k->keys);
     while (((value = kos(2, 0, 0, 0, 0, 0)) & 255) != 1) {
         int scan = value >> 8 & 255;
         int code;
@@ -132,9 +185,12 @@ static void read_keys(struct kolibri *k)
             continue;
         }
         code = key_code(scan & 127, k->extended);
-        k->extended = 0;
+        note_held(k, scan & 127, !(scan & 128));
         if (code != 0) push_key(k, code, !(scan & 128));
+        else if (!k->extended && scan < 128 && kolibri_key_writes(scan)) push_text(k, scan);
+        k->extended = 0;
     }
+    k->held = kos(66, 3, 0, 0, 0, 0) & HELD_ALL;
 }
 
 /**

@@ -10,7 +10,7 @@ SURFACE_HANDLER_$(NSFB_VNC_AVAILABLE) += vnc.c
 SURFACE_HANDLER_$(NSFB_WLD_AVAILABLE) += wld.c
 
 # KolibriOS, only with NSFB_KOLIBRI_AVAILABLE=yes. It also needs kolibri.asm.
-SURFACE_HANDLER_$(NSFB_KOLIBRI_AVAILABLE) += kolibri.c
+SURFACE_HANDLER_$(NSFB_KOLIBRI_AVAILABLE) += kolibri.c kolibri_keys.c
 
 DIR_SOURCES := $(SURFACE_HANDLER_yes)
 

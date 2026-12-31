@@ -185,6 +185,13 @@ enum nsfb_control_e {
     NSFB_CONTROL_QUIT, /* surface handler quit event */
 };
 
+/**
+ * A key code with this bit is a character in Unicode, which the surface has
+ * found with the keyboard layout of the system. The shift state is already
+ * taken into account.
+ */
+#define NSFB_KEY_CHARACTER 0x1000000
+
 struct nsfb_event_s {
     enum nsfb_event_type_e type;
     union {
