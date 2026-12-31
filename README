@@ -1,3 +1,7 @@
+This is a fork of the NetSurf project's libnsfb. The code added in this fork was
+written by AI under human supervision. Please do not report its problems to the
+NetSurf project.
+
 Libnsfb - NetSurf Framebuffer Library
 =====================================
 
