@@ -494,6 +494,7 @@ static void draw_window(nsfb_t *nsfb)
     kos(0, x << 16 | w, y << 16 | h, k->full ? BARE_WINDOW_STYLE : ANY_WINDOW_STYLE,
         k->full ? UNMOVABLE : 0, (uint32_t)"NetSurf");
     kos(12, 2, 0, 0, 0, 0);
+    if (!k->placed) kos(67, x, y, w, h, 0);
     k->placed = 1;
 }
 
