@@ -19,6 +19,8 @@ public nsfb_row_text
 public nsfb_row_cross
 public nsfb_row_add
 public nsfb_row_alpha
+public nsfb_row_fill
+public nsfb_row_read
 
 ; Set the constants. xmm7 = 0, xmm6 = 256 in words, xmm5 = 255 in words.
 macro constants
@@ -350,6 +352,95 @@ align 16
 	pslld	xmm0, 24
 	por	xmm0, xmm5
 	movd	[edi], xmm0
+	add	esi, 4
+	add	edi, 4
+	dec	ecx
+	jnz	.one
+.done:
+	pop	edi esi
+	ret
+
+; void nsfb_row_fill(uint32_t *screen, uint32_t pixel, int count)
+; Set pixels to one value.
+align 16
+nsfb_row_fill:
+	push	edi
+	mov	edi, [esp + 8]
+	mov	eax, [esp + 12]
+	mov	ecx, [esp + 16]
+	cmp	ecx, 8
+	jl	.rest
+	movd	xmm0, eax
+	pshufd	xmm0, xmm0, 0
+.align:
+	test	edi, 15
+	jz	.aligned
+	mov	[edi], eax
+	add	edi, 4
+	dec	ecx
+	jmp	.align
+.aligned:
+	sub	ecx, 8
+	jl	.end
+align 16
+.eight:
+	movdqa	[edi], xmm0
+	movdqa	[edi + 16], xmm0
+	add	edi, 32
+	sub	ecx, 8
+	jge	.eight
+.end:
+	add	ecx, 8
+.rest:
+	test	ecx, ecx
+	jle	.done
+.one:
+	mov	[edi], eax
+	add	edi, 4
+	dec	ecx
+	jnz	.one
+.done:
+	pop	edi
+	ret
+
+; void nsfb_row_read(uint32_t *image, const uint32_t *screen, int count)
+; Get pixels of the screen as colours, with 0 in the byte for alpha.
+align 16
+nsfb_row_read:
+	push	esi edi
+	mov	edi, [esp + 12]
+	mov	esi, [esp + 16]
+	mov	ecx, [esp + 20]
+	pcmpeqw xmm5, xmm5
+	psrlw	xmm5, 8
+	movdqa	xmm4, xmm5
+	pslld	xmm4, 16
+	psrld	xmm4, 16
+	pslld	xmm4, 8
+	sub	ecx, 4
+	jl	.rest
+align 16
+.four:
+	movdqu	xmm0, [esi]
+	movdqa	xmm1, xmm0
+	pand	xmm0, xmm5
+	pand	xmm1, xmm4
+	pshuflw xmm0, xmm0, 10110001b
+	pshufhw xmm0, xmm0, 10110001b
+	por	xmm0, xmm1
+	movdqu	[edi], xmm0
+	add	esi, 16
+	add	edi, 16
+	sub	ecx, 4
+	jge	.four
+.rest:
+	add	ecx, 4
+	jz	.done
+.one:
+	mov	eax, [esi]
+	bswap	eax
+	shr	eax, 8
+	mov	[edi], eax
 	add	esi, 4
 	add	edi, 4
 	dec	ecx

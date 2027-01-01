@@ -99,6 +99,12 @@ void nsfb_row_blend(uint32_t *screen, const nsfb_colour_t *image, int count);
 /** Put one row of a letter on the screen, see rows.asm. */
 void nsfb_row_text(uint32_t *screen, const uint8_t *cover, int count,
                 uint32_t pixel);
+
+/** Set pixels of the screen to one value, see rows.asm. */
+void nsfb_row_fill(uint32_t *screen, uint32_t pixel, int count);
+
+/** Get pixels of the screen as colours, see rows.asm. */
+void nsfb_row_read(nsfb_colour_t *image, const uint32_t *screen, int count);
 #endif
 
 #include "32bpp-common.c"

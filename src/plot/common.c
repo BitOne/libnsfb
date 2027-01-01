@@ -798,10 +798,16 @@ static bool readrect(nsfb_t *nsfb, nsfb_bbox_t *rect, nsfb_colour_t *buffer)
         pvideo = get_xy_loc(nsfb, rect->x0, rect->y0);
 
         for (yloop = rect->y0; yloop < rect->y1; yloop += 1) {
+#ifdef PLOT_ROWS
+                xloop = width;
+                nsfb_row_read(buffer, pvideo, xloop);
+                buffer += xloop;
+#else
                 for (xloop = 0; xloop < width; xloop++) {
                         *buffer = pixel_to_colour(nsfb, *(pvideo + xloop));
                         buffer++;
                 }
+#endif
                 pvideo += PLOT_LINELEN(nsfb->linelen);
         }
         return true;

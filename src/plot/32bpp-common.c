@@ -28,6 +28,14 @@ static bool fill(nsfb_t *nsfb, nsfb_bbox_t *rect, nsfb_colour_t c)
 
         pvid = get_xy_loc(nsfb, rect->x0, rect->y0);
 
+#ifdef PLOT_ROWS
+        for (; height > 0; height--, pvid += llen + width) {
+                w = width;
+                nsfb_row_fill(pvid, ent, w);
+        }
+        return true;
+#endif
+
         while (height-- > 0) {
                 w = width;
                 while (w >= 16) {
