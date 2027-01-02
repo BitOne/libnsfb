@@ -638,6 +638,7 @@ static int kolibri_finalise(nsfb_t *nsfb)
     struct kolibri *k = nsfb->surface_priv;
 
     if (k != NULL && k->area_changed) kos(48, 6, k->old_columns, k->old_rows, 0, 0);
+    if (k != NULL) kos(18, 22, 0, k->slot, 0, 0);
     free(nsfb->ptr);
     return 0;
 }
